@@ -113,6 +113,59 @@ class SaveLayoutVariantTests(unittest.TestCase):
         bad[604] = 2
         self.assertEqual(routine_header_bytes(bad, 0, len(bad), self.layout), 590)
 
+    def test_steam_27_2_tactic_schema_stadium_rows_and_finance(self):
+        from fmsave._errors import UnsupportedGameError
+        from fmsave._layouts import ClubTableLayout
+        from fmsave.readers import stadiums
+        build = '27.2.0+2531741'
+        layout = tactics.find_tactics_layout(27, build)
+        previous = tactics.find_tactics_layout(26, '27.1.1+2511875')
+        self.assertEqual(layout.user_signature, bytes.fromhex('22 44 00 1b 02 00 01 00'))
+        self.assertEqual(layout.preset_signature[4:7], bytes.fromhex('02 00 01'))
+        self.assertEqual(layout.alternate_signature[-1], 2)
+        self.assertEqual(layout.routine_area_header_bytes, previous.routine_area_header_bytes)
+        with self.assertRaises(UnsupportedGameError):
+            tactics.find_tactics_layout(26, build)
+        rows = stadiums.find_stadium_layout(4000, build)
+        older = stadiums.find_stadium_layout(4000, '27.1.1+2511875')
+        self.assertEqual((older.row_bytes, rows.row_bytes), (181, 184))
+        for name in ('ordinal_offset', 'uid_offset', 'capacity_offset', 'built_offset', 'rebuilt_offset', 'date_58_offset'):
+            self.assertEqual(getattr(rows, name), getattr(older, name), name)
+        for name in ('pitch_min_length_offset', 'pitch_min_width_offset', 'pitch_max_length_offset',
+                     'pitch_max_width_offset', 'flags_offset', 'name_length_offset', 'name_offset'):
+            self.assertEqual(getattr(rows, name), getattr(older, name) + 3, name)
+        finance = [e.layout.full_finance for e in __import__('fmsave')._layouts.registered_layouts()
+                   if isinstance(e.layout, ClubTableLayout) and e.build in (build, '27.1.1+2511875')]
+        self.assertTrue(finance and all(f == finance[0] for f in finance))
+
+    def test_steam_27_2_real_header_and_stadium_row_bytes(self):
+        import struct as st
+        from fmsave import _version
+        from fmsave.readers import stadiums
+        # The 27.2.0 tactics_man section header as written by the game.
+        head = bytes.fromhex('03 01 74 61 64 2e 1b 00') + bytes(24)
+        schema = _version.section_schema(head, '.dat', 'tactics_man', 'test')
+        self.assertEqual(schema, 27)
+        self.assertEqual(tactics.find_tactics_layout(schema, '27.2.0+2531741').user_signature[4:7],
+                         bytes.fromhex('02 00 01'))
+        # A 27.1.1 row (181 bytes) decoded with the 27.1.1 layout must decode identically with the 27.2.0
+        # layout after inserting the three bytes 27.2.0 adds at row offset 62.
+        older = stadiums.find_stadium_layout(4000, '27.1.1+2511875')
+        layout = stadiums.find_stadium_layout(4000, '27.2.0+2531741')
+        row = bytearray(older.row_bytes)
+        for offset, fmt, value in ((older.uid_offset, '<I', 0x1234), (older.capacity_offset, '<I', 32000),
+                                   (older.pitch_length_offset, '<H', 1050), (older.pitch_width_offset, '<H', 680),
+                                   (older.pitch_min_length_offset, '<H', 1000), (older.pitch_min_width_offset, '<H', 640),
+                                   (older.pitch_max_length_offset, '<H', 1200), (older.pitch_max_width_offset, '<H', 750)):
+            st.pack_into(fmt, row, offset, value)
+        row[older.flags_offset] = 0x10
+        newer = bytes(row[:62]) + b'\xaa\xbb\xcc' + bytes(row[62:])
+        self.assertEqual(len(newer), layout.row_bytes)
+        old_values = stadiums._stadium_table_scan(older).row_struct.unpack_from(bytes(row), 0)
+        new_values = stadiums._stadium_table_scan(layout).row_struct.unpack_from(newer, 0)
+        self.assertEqual(old_values, new_values)
+        self.assertEqual(layout.name_offset, older.name_offset + 3)
+
     def test_steam_27_1_tactic_signature_and_set_piece_header(self):
         current = tactics.find_tactics_layout(26, '27.1.0+2505117')
         updated = tactics.find_tactics_layout(26, '27.1.1+2511875')

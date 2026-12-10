@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- 适配 Steam FM27 `27.2.0+2531741` 的原版比赛引擎（新增可选的 `steam_27_2_0` 适配，构建后随 EXE 打包）。引擎接口按 27.1.1 逐一对照迁移，比赛、球队、教练和球员对象的字段偏移按新版调整；战术版本取游戏自身的方案版本 `1b020001`（27.2.0 新增的版本窗口会让 `1b020000` 走旧分支），个人指令规则可用 `--policy-audit` 生成。自 Steam 27.1.1 起受保护段不再名为 `.00cfg`，可用 `scripts/find_activation_flag.py` 定位激活标志。
+- 读取 27.2.0 存档：登记战术段 schema 27（签名构建字节 `02 00 01`）和每行 184 字节的球场表。依赖战术段的 AI 战术功能仍按现有限制运行。
+- 修复 27.1.x 起未随版本调整的两处教练对象偏移：队长回读（`0x34e5`）和比赛规则下个人指令的方案版本（`0x1908`）。
+- Add the Steam FM27 `27.2.0+2531741` native adapter (`steam_27_2_0`, optional: bundled when built). Every engine reference was carried over from 27.1.1, and the match, team, manager and player object offsets follow the new build. The tactic version is the game's own plan version `1b020001` (27.2.0 adds version windows that send `1b020000` down legacy branches), and `--policy-audit` generates its personal instruction rules. Since Steam 27.1.1 the protected section is no longer named `.00cfg`; `scripts/find_activation_flag.py` locates the activation word.
+- Read 27.2.0 saves: register the schema 27 tactics section (signature build bytes `02 00 01`) and the 184-byte stadium rows. AI-tactic features that read the tactics section keep their existing limits.
+- Fix two manager offsets that were not adjusted when 27.1 support was added: the captain readback (`0x34e5`) and the plan version used for personal instruction checks under game rules (`0x1908`).
+
 ## v1126 · 2026-11-26
 
 - 统一 Windows EXE 新增 Xbox PC / Game Pass 版 FM27 `27.1.1+2511875` 的原版引擎适配。支持自动发现常见 Xbox 安装目录，手动选择时可使用游戏的 `Content` 目录。感谢 [seva324](https://github.com/seva324) 的 [PR #24](https://github.com/lqf0624/fm-tactics-lab/pull/24)。

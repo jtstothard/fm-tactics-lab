@@ -30,6 +30,16 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'SHA256 mismatch'):
             restore_profile(profile, b'Not the original supported DLL')
 
+    def test_every_public_adapter_profile_contains_only_fingerprints(self):
+        for path in sorted((ROOT / 'native').glob('*profile_metadata.json')):
+            profile = json.loads(path.read_text(encoding='utf8'))
+            with self.subTest(profile=path.name):
+                self.assertTrue(profile['ranges'])
+                for item in profile['ranges']:
+                    self.assertNotIn('hex', item)
+                    self.assertGreater(item['size'], 0)
+                    self.assertEqual(len(item['sha256']), 64)
+
     def test_reconstructs_mapped_bytes_and_rejects_tampering(self):
         # Small synthetic PE: a file-backed section at RVA 0x1000.
         raw = bytearray(0x300)
@@ -92,7 +102,8 @@ class ReleaseTests(unittest.TestCase):
             root = Path(folder)
             native = root / 'fm27_native'
             for variant, platform in (('epic', 'epic'), ('epic_27_1', 'epic'),
-                                      ('steam_27_1_1', 'steam'), ('xbox_27_1_1', 'xbox')):
+                                      ('steam_27_1_1', 'steam'), ('steam_27_2_0', 'steam'),
+                                      ('xbox_27_1_1', 'xbox')):
                 profile = ROOT / 'native' / f'{variant}_profile_metadata.json'
                 adapter = native / variant
                 adapter.mkdir(parents=True)
